@@ -25,7 +25,7 @@ python3 -m http.server 8000 -d site
 
 ## 인터넷 주소로 열기 (GitHub Pages)
 
-`site/`가 바뀌어 main에 올라가면 `.github/workflows/pages.yml`이 자동으로 GitHub Pages에 올립니다. 처음 한 번만 저장소 **Settings → Pages → Source**를 **GitHub Actions**로 바꿔 두면 됩니다. 주소는 `https://<계정>.github.io/fingering-3d/` 입니다.
+저장소 Settings → Pages에서 main 브랜치를 배포하도록 켜 두었습니다. main에 올리면 1분쯤 뒤 `https://hoonse00000-ux.github.io/fingering-3d/` 에 반영됩니다. 맨 위 `index.html`이 `site/`로 바로 넘겨 줍니다.
 
 ## 다시 빌드
 
