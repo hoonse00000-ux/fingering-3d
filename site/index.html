@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운지 3D</title>
+<meta name="claude:search" content="3D fingering trainers for violin and flute. A plain white start page with two square tiles, a violin and a flute; choosing one opens its interactive 3D page where rigged hands play the fingering of any note clicked on a keyboard, with a fingering chart and real recorded instrument sound.">
+<style>
+/* Start page: white ground, two square tiles (violin, flute), nothing else. A tile opens that instrument full screen. */
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#fff}
+body{font:15px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#1d1f24}
+.pick{min-height:100%;display:flex;align-items:center;justify-content:center;gap:clamp(20px,5vw,56px);padding:24px;flex-wrap:wrap}
+.tile{--s:min(40vw,40vh,320px);width:var(--s);height:var(--s);flex:none;border:1.5px solid #d9dbe0;border-radius:18px;background:#fff;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px 16px 14px;color:inherit;font:inherit;
+  transition:border-color .15s,box-shadow .15s,transform .15s}
+.tile img{width:100%;flex:1;min-height:0;object-fit:contain}
+.tile span{font-size:14px;font-weight:600;letter-spacing:.02em;color:#4a4f5a}
+.tile:hover{border-color:#9aa0ab;box-shadow:0 6px 22px rgba(20,24,34,.08);transform:translateY(-1px)}
+.tile:focus-visible{outline:3px solid #2f6fe4;outline-offset:3px}
+@media(max-aspect-ratio:3/4){.pick{flex-direction:column}.tile{--s:min(64vw,36vh,320px)}}
+.app{position:fixed;inset:0;display:none;background:#090e17}
+.app iframe{width:100%;height:100%;border:0;display:block}
+.back{position:fixed;left:max(2.4vw,12px);top:clamp(10px,1.6vw,18px);z-index:2;width:40px;height:40px;border-radius:999px;
+  display:none;place-items:center;cursor:pointer;color:#e9edf4;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.back svg{width:20px;height:20px}
+.back:focus-visible{outline:2px solid #6aa5ff;outline-offset:2px}
+body.open .pick{display:none}body.open .app{display:block}body.open .back{display:grid}
+@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+</style>
+</head>
+<body>
+<main class="pick" id="pick">
+  <button class="tile" data-go="violin"><img src="img/violin.webp" alt=""><span>바이올린</span></button>
+  <button class="tile" data-go="flute"><img src="img/flute.webp" alt=""><span>플루트</span></button>
+</main>
+<div class="app" id="app"></div>
+<button class="back" id="back" aria-label="처음으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<script>
+const PAGES = { violin: 'violin.html', flute: 'flute.html' };
+const app = document.getElementById('app');
+function route() {
+  const name = location.hash.slice(1);
+  const open = name in PAGES;
+  document.body.classList.toggle('open', open);
+  if (open) {
+    const f = app.querySelector('iframe');
+    if (!f || f.dataset.name !== name) {
+      app.innerHTML = '';
+      const fr = document.createElement('iframe');
+      fr.src = PAGES[name]; fr.dataset.name = name; fr.title = name === 'violin' ? '바이올린' : '플루트';
+      fr.allow = 'autoplay';
+      app.append(fr);
+      fr.addEventListener('load', () => fr.focus());
+    }
+  } else {
+    app.innerHTML = '';   // leaving an instrument stops its 3D view and sound
+  }
+}
+document.getElementById('pick').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (b) location.hash = b.dataset.go;
+});
+document.getElementById('back').addEventListener('click', () => {
+  location.hash = '';
+});
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

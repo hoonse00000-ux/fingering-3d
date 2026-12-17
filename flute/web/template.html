@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>플루트 운지 3D</title>
+<meta name="claude:search" content="An interactive 3D flute fingering trainer: a realistic silver concert flute held by two rigged hands, with a classic fingering diagram drawn in white on the dark stage right beneath it. Click a solfège note name (도 레 미…) on the piano-style keyboard and the fingers press the right keys while the diagram fills in and a real recorded flute note plays. Works like a printed flute fingering chart brought to life in 3D.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm music-lesson clarity; one instrument, one diagram, one keyboard.
+   IDEA: a silver flute lit in a dark studio, its fingering diagram drawn in chalk-white right beneath it.
+   PICTURE: the flute spans the full width of the stage; the diagram sits on the same dark ground below it.
+   COLOUR and TYPE: deep navy studio, chalk-white diagram and ivory keys, vermilion for the active note; IBM Plex Sans KR.
+   LAYOUT: full-bleed stage with the flute, diagram row (note name + chart) on the same ground, keyboard and controls below. */
+:root{color-scheme:dark;--bg:#090e17;--ink:#e9edf4;--muted:#93a0b6;--chalk:#eef2f8;--chalk-dim:#7f8ca3;
+  --accent:#e5482d;--accent-ink:#fff;--key:#f7f6f1;--key-edge:#2c3446;--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.top{background:radial-gradient(120% 70% at 50% 8%,#1f2f4d 0%,#111b2e 48%,var(--bg) 100%)}
+.stage{position:relative;height:clamp(340px,66svh,880px);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;
+  -webkit-mask-image:linear-gradient(#000 76%,transparent 99%);mask-image:linear-gradient(#000 76%,transparent 99%)}
+.head{position:absolute;right:0;top:0;padding:clamp(10px,1.6vw,18px) max(2.4vw,12px);display:flex;gap:8px;align-items:center;z-index:1}
+.views{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.views button,.snd{background:none;border:0;border-radius:999px;color:#c9d3e4;padding:6px 12px;min-height:34px;font-size:13px;cursor:pointer}
+.views button[aria-pressed=true]{background:#eef2f8;color:#0d1626}
+.snd{width:40px;height:40px;padding:9px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.snd svg{width:20px;height:20px}.snd .mute{display:none}
+.snd[aria-pressed=false] .wave{display:none}.snd[aria-pressed=false] .mute{display:inline}
+.views button:focus-visible,.snd:focus-visible{outline:2px solid #6aa5ff;outline-offset:2px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#cfd8e8;font-size:15px;pointer-events:none}
+.load i{display:block;width:220px;height:4px;background:rgba(255,255,255,.15);border-radius:4px;margin-top:10px;overflow:hidden}
+.load i::after{content:"";display:block;height:100%;width:var(--p,0%);background:#eef2f8;transition:width .2s}
+.board{max-width:1060px;margin:0 auto;padding:0 max(4vw,16px) 12px}
+.board svg{display:block;width:min(100%,360px);height:auto;margin:0 auto;color:var(--chalk);overflow:visible}
+.board .k{fill:transparent;transition:fill .18s}
+.board .k.on{fill:var(--chalk)}
+.board .k[data-k=T]:not(.on){fill:var(--bg)}   /* the B key drawn over the B-flat lever stays empty unless pressed */
+.sheet{max-width:1060px;margin:0 auto;padding:0 max(4vw,16px) 36px}
+#keys{display:flex;flex-wrap:wrap;row-gap:12px}
+.now{margin:2px 0 10px;text-align:center;font-size:16px;font-weight:600;color:var(--chalk);letter-spacing:.01em;min-height:1.3em}
+.now span{font-weight:400;color:#aab6ca;margin-left:.5em}
+.altp{margin:-4px 0 10px;text-align:center;min-height:0}
+.alt{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:999px;color:#c9d3e4;padding:5px 14px;font-size:13px;cursor:pointer}
+.alt:focus-visible{outline:2px solid #6aa5ff;outline-offset:2px}
+.piano{position:relative;display:flex;flex-basis:0;height:112px;user-select:none}
+.piano+.piano .w:first-child{border-left-width:0}
+.piano .w{flex:1;position:relative;background:var(--key);border:1px solid #c9c8c0;border-left-width:0;
+  border-radius:0 0 7px 7px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 9px;
+  cursor:pointer;color:#141820;box-shadow:inset 0 -5px 0 rgba(0,0,0,.07)}
+.piano .w:first-child{border-left-width:1px}
+.piano .w strong{font-size:17px;font-weight:600;line-height:1.1}
+.piano .w small{display:block;margin-top:3px;font-size:11px;font-weight:500;line-height:1;color:#6c707a;letter-spacing:.02em}
+.piano .b{position:absolute;top:0;width:calc(100% / var(--n) * .62);height:58%;transform:translateX(-50%);
+  background:linear-gradient(#2e3442,#0f1218);border:1px solid #000;border-top:0;border-radius:0 0 5px 5px;cursor:pointer;z-index:2;
+  padding:0 0 6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;
+  color:#fff;font-size:12px;font-weight:600;line-height:1.1}
+.piano .b span{white-space:nowrap}
+.piano .on{background:var(--accent);color:var(--accent-ink)}
+.piano .on small{color:inherit;opacity:.8}
+.piano button:focus-visible{outline:3px solid #6aa5ff;outline-offset:-3px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:600px){.views button{padding:5px 9px;font-size:12px}.stage{height:60svh}.board svg{width:56%}
+  .piano{flex-basis:100%;height:104px}.piano+.piano .w:first-child{border-left-width:1px}.piano .w strong{font-size:15px}
+  .piano .w small{font-size:10px}.piano .b{font-size:11px;padding-bottom:5px}.piano .b .f{display:none}
+  .piano{flex-basis:auto;flex-grow:0!important;width:calc(100% * var(--n) / 8)}}
+@media(prefers-reduced-motion:reduce){.board .k,.load i::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="top">
+<section class="stage" id="stage" aria-label="3D 플루트와 손 모델">
+  <h1 class="sr">플루트 운지 3D</h1>
+  <div class="head">
+    <div class="views" id="views" role="group" aria-label="시점">
+      <button data-v="top" aria-pressed="true">연주자</button>
+      <button data-v="front" aria-pressed="false">관객</button>
+      <button data-v="left" aria-pressed="false">왼손</button>
+      <button data-v="right" aria-pressed="false">오른손</button>
+    </div>
+    <button class="snd" id="snd" aria-pressed="true" aria-label="소리 켜기/끄기"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path class="mute" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="load" id="load"><div>3D 모델을 불러오는 중… <span id="loadTxt"></span><i id="bar"></i></div></div>
+</section>
+<section class="board">
+  <svg id="chart" viewBox="-6 24 1166 202" role="img" aria-label="플루트 운지표"></svg>
+</section>
+</div>
+<main class="sheet">
+  <p class="now" id="now" aria-hidden="true"></p>
+  <p class="altp"><button class="alt" id="alt" hidden></button></p>
+  <div id="keys"></div>
+  <p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+const CHART = /*CHART_JSON*/null;
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let current = 'D4';
+const FINGER_NAME = {T:'왼손 엄지 (B 키)',Tb:'왼손 엄지 (B♭ 레버)',Tr1:'오른손 중지 (D 트릴 키)',Tr2:'오른손 약지 (D♯ 트릴 키)',L1:'왼손 검지',L2:'왼손 중지',L3:'왼손 약지',Gs:'왼손 새끼 (G♯ 키)',
+  R1:'오른손 검지',R2:'오른손 중지',R3:'오른손 약지',Eb:'오른손 새끼 (E♭ 키)',Cs:'오른손 새끼 (C♯ 롤러)',C:'오른손 새끼 (C 롤러)'};
+
+/* ---------- chart ---------- */
+const svg = $('chart');
+const P = pts => 'M' + pts.map(p => p.join(',')).join('L');
+let chartHTML = '<g fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">';
+for (const s of CHART.static) chartHTML += `<path d="${P(s.pts)}${s.closed ? 'Z' : ''}"/>`;
+for (const s of CHART.thick) chartHTML += `<path d="${P(s.pts)}" stroke-width="${s.w}" stroke-linecap="butt"/>`;
+chartHTML += '</g><g stroke="currentColor" stroke-width="6" stroke-linejoin="round">';
+for (const [k, polys] of Object.entries(CHART.fill))
+  chartHTML += `<path class="k" data-k="${k}" d="${polys.map(p => P(p) + 'Z').join('')}"/>`;
+chartHTML += '</g>';
+svg.innerHTML = chartHTML;
+const chartKeys = [...svg.querySelectorAll('.k')];
+
+/* ---------- three.js stage (optional: chart, keyboard and sound work without it) ---------- */
+let apply3D = null;
+async function init3D() {
+  const THREE = await import('three');
+  const [{ GLTFLoader }, { OrbitControls }] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/controls/OrbitControls.js')]);
+  const stage = $('stage');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  // A dark photo studio: long softbox strips parallel to the flute give the silver its long, crisp highlights.
+  function studio() {
+    const env = new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.BoxGeometry(14, 9, 14), new THREE.MeshBasicMaterial({ color: 0x46516a, side: THREE.BackSide })));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshBasicMaterial({ color: 0x323a4c }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -2.5; env.add(floor);
+    const panel = (w, h, hex, k, pos) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide }));
+      m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m);
+    };
+    panel(11, 6.0, 0xffffff, 1.7, [0, 4.4, 0.2]);       // broad bright ceiling: the silver reads as silver
+    panel(10, 0.22, 0xffffff, 14.0, [0, 2.2, 2.6]);     // crisp strips for the long glints along the tube
+    panel(10, 0.16, 0xffffff, 12.0, [0, 3.0, 1.2]);
+    panel(10, 0.20, 0xe4ecff, 9.0, [0, 1.3, -3.2]);
+    panel(9, 0.9, 0xfff1e0, 1.2, [0, -0.4, 3.4]);       // low warm bounce, player side
+    panel(10, 5.0, 0xdfe6f5, 0.75, [0, -2.3, 0.3]);     // soft floor bounce: the underside stays silver, not black
+    panel(10, 0.30, 0xffffff, 3.2, [0, -2.0, 1.6]);     // thin glint along the lower edge of the tube
+    panel(9, 0.9, 0xe8eefc, 1.0, [0, -0.6, -3.4]);      // low cool bounce, audience side
+    panel(1.6, 3.0, 0xffffff, 2.0, [-5, 1.2, 0.5]);     // side fills
+    panel(1.6, 3.0, 0xffffff, 1.6, [5, 1.0, -0.5]);
+    return env;
+  }
+  scene.environment = pmrem.fromScene(studio(), 0.012).texture;
+  scene.environmentIntensity = 1.0;
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.minDistance = 0.12; controls.maxDistance = 2.2;
+  const key = new THREE.DirectionalLight(0xfff3e6, 2.2);
+  key.position.set(0.25, 0.75, 0.45); key.castShadow = true;
+  Object.assign(key.shadow.camera, { left: -0.42, right: 0.42, top: 0.3, bottom: -0.3, near: 0.2, far: 2 });
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.0015;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xb8cfff, 1.1); rim.position.set(-0.5, 0.3, -0.6); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a2233, 0.35));
+
+  // hw: half the width (m) to fit across the stage, so the full flute (0.68 m) spans it edge to edge
+  const VIEWS = {
+    // fy: how far down the stage the target sits (the hands hang below the flute)
+    top:   { t: [-0.01, 0.0, 0.0], d: [0, 0.94, 0.34], hw: 0.305, nhw: 0.16, nt: [0.06, 0, 0], fy: 0.40 },
+    front: { t: [-0.01, 0.0, 0.0], d: [-0.03, 0.36, -0.93], hw: 0.305, nhw: 0.16, nt: [0.06, 0, 0], fy: 0.46 },
+    left:  { t: [-0.018, 0.0, 0.0], d: [0.05, 0.82, 0.57], hw: 0.14, nhw: 0.10, pad: 0.03, fy: 0.56 },
+    right: { t: [0.135, 0.0, 0.0], d: [0.10, 0.86, 0.50], hw: 0.15, nhw: 0.11, pad: 0.03, fy: 0.56 },
+  };
+  let frameY = VIEWS.top.fy;
+  let camAnim = null;
+  function viewPose(name) {
+    const v = VIEWS[name], asp = camera.aspect;
+    const narrow = asp < 1.25;
+    const hw = narrow ? v.nhw : v.hw, t = new THREE.Vector3(...((narrow && v.nt) || v.t));
+    const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * asp);
+    const dist = hw / Math.tan(hf) + (v.pad || 0);
+    return { pos: t.clone().add(new THREE.Vector3(...v.d).normalize().multiplyScalar(dist)), t };
+  }
+  function setView(name, instant) {
+    const p = viewPose(name);
+    for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === name);
+    curView = name;
+    if (instant || reduce) { frameY = VIEWS[name].fy; project(); camera.position.copy(p.pos); controls.target.copy(p.t); controls.update(); return; }
+    camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p.pos, t1: p.t, s: performance.now(),
+      f0: frameY, f1: VIEWS[name].fy };
+  }
+  let curView = 'top';
+  $('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); });
+
+  function project() {     // an off-centre frustum: the orbit target lands frameY of the way down the stage
+    const w = stage.clientWidth, h = stage.clientHeight, fullH = 2 * frameY * h;
+    camera.aspect = w / fullH;
+    // a longer lens on wide screens (about 50° across), so the flute is not stretched by a wide-angle view
+    const vfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) / camera.aspect);
+    camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vfov), 12, 42);
+    camera.setViewOffset(w, fullH, 0, 0, w, h);
+    camera.updateProjectionMatrix();
+  }
+  function resize() { renderer.setSize(stage.clientWidth, stage.clientHeight, false); project(); }
+  const ro = new ResizeObserver(() => { const prev = camera.aspect; resize(); if (!camAnim && Math.abs(prev - camera.aspect) > 0.05) setView(curView, true); });
+  ro.observe(stage); resize(); setView('top', true);
+
+  /* ---------- model + rig ---------- */
+  let D = null; const chains = [], keyObjs = [];
+  const toThree = p => new THREE.Vector3(p[0], p[2], -p[1]);
+  function solveQuats(bones, pts) {
+    const rest = bones.slice(0, 3).map(b => b.quaternion.clone());
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), wq = new THREE.Quaternion(), pq = new THREE.Quaternion();
+    for (let i = 0; i < 3; i++) {
+      const bone = bones[i];
+      bone.updateWorldMatrix(true, true);
+      bone.getWorldPosition(a); bones[i + 1].getWorldPosition(b);
+      const cur = b.sub(a).normalize();
+      const want = pts[i + 1].clone().sub(pts[i]).normalize();
+      const dq = new THREE.Quaternion().setFromUnitVectors(cur, want);
+      bone.getWorldQuaternion(wq); bone.parent.getWorldQuaternion(pq);
+      bone.quaternion.copy(pq.invert().multiply(dq.multiply(wq)));
+    }
+    const out = bones.slice(0, 3).map(b => b.quaternion.clone());
+    bones.slice(0, 3).forEach((b, i) => b.quaternion.copy(rest[i]));
+    bones[0].updateWorldMatrix(true, true);
+    return out;
+  }
+  // flute.json is glTF JSON with its buffer as a base64 data URI (the host does not serve .glb).
+  // Repack it as a GLB in memory so the loader never has to fetch a data: URL.
+  function jsonToGlb(bytes) {
+    const doc = JSON.parse(new TextDecoder().decode(bytes));
+    const uri = doc.buffers[0].uri; delete doc.buffers[0].uri;
+    const bin0 = Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), c => c.charCodeAt(0));
+    const pad4 = n => (n + 3) & ~3;
+    let js = new TextEncoder().encode(JSON.stringify(doc));
+    const jl = pad4(js.length), bl = pad4(bin0.length), total = 12 + 8 + jl + 8 + bl;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); out.fill(0x20, 20, 20 + jl); out.set(js, 20);
+    const b = 20 + jl; dv.setUint32(b, bl, true); dv.setUint32(b + 4, 0x004E4942, true); out.set(bin0, b + 8);
+    return out.buffer;
+  }
+  async function load() {
+    const res = await fetch('flute.json');
+    const total = +res.headers.get('Content-Length') || 0;
+    const reader = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      parts.push(value); got += value.length;
+      $('loadTxt').textContent = (got / 1048576).toFixed(1) + (total ? ' / ' + (total / 1048576).toFixed(1) : '') + ' MB';
+      if (total) $('bar').style.setProperty('--p', (100 * got / total).toFixed(0) + '%');
+    }
+    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    const gltf = await new GLTFLoader().parseAsync(jsonToGlb(buf), '');
+    const root = gltf.scene; scene.add(root);
+    D = JSON.parse(root.userData.flute_data);
+    const skin = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xd09a82, roughness: 0.52, sheen: 0.45, sheenRoughness: 0.55,
+      sheenColor: new THREE.Color(0xff8a70), clearcoat: 0.06, clearcoatRoughness: 0.5 });
+    // vertex alpha: the upper arm fades out toward the shoulder (there is no torso)
+    const sleeve = new THREE.MeshStandardMaterial({ color: 0x090c13, roughness: 1.0, envMapIntensity: 0.4,
+      vertexColors: true, transparent: true });
+    // mirror-polished silver with a thin lacquer-like coat for an extra crisp highlight
+    const polished = new THREE.MeshPhysicalMaterial({ color: 0xf6f4f0, metalness: 1, roughness: 0.06,
+      clearcoat: 0.45, clearcoatRoughness: 0.03, envMapIntensity: 1.1 });
+    root.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true;
+      const n = m.material.name;
+      if (n === 'Skin') m.material = skin;
+      else if (n === 'Sleeve') {      // the fade alpha may arrive as the second color set
+        const c1 = m.geometry.getAttribute('color_1');
+        if (c1 && c1.itemSize === 4) m.geometry.setAttribute('color', c1);
+        m.material = sleeve;
+      }
+      else if (n === 'Nail') { m.material.roughness = 0.28; m.material.color.set(0xe6b3a6); }
+      else if (n === 'Silver' || n === 'SteelRod') m.material = polished;
+      else if (n === 'Bore') m.material = new THREE.MeshStandardMaterial({ color: 0x1c1e22, metalness: 0.7, roughness: 0.55, envMapIntensity: 0.35 });
+    });
+    for (const [side, hs] of Object.entries(D.hands)) for (const [name, e] of Object.entries(hs)) {
+      const bones = e.bones.map(n => root.getObjectByName(n));
+      const q = {};
+      for (const [st, pts] of Object.entries(e.states)) q[st] = solveQuats(bones, pts.map(toThree));
+      const restDev = bones.map((b, i) => b.getWorldPosition(new THREE.Vector3()).distanceTo(toThree(e.states.up[i]))).reduce((a, b) => Math.max(a, b));
+      if (restDev > 0.001) console.warn('rest pose mismatch', side, name, restDev);
+      chains.push({ side, name, bones: bones.slice(0, 3), q, state: 'up', from: q.up, to: q.up, s: 0, delay: 0 });
+    }
+    for (const k of D.keys) {
+      const obj = root.getObjectByName(k.obj);
+      if (obj) keyObjs.push({ ...k, obj, a: k.rest, from: k.rest, to: k.rest, s: 0 });
+    }
+    $('load').remove();
+    select(current, false);
+  }
+  apply3D = (keys, sound) => {
+    if (!D) return;
+    const now = performance.now();
+    for (const c of chains) {
+      let st = 'up';
+      for (const k of keys) { const f = FINGER_OF[k]; if (f[0] === c.side && f[1] === c.name) st = f[2]; }
+      // with the D trill lever down the right index takes the head-side edge of its key, clear of the middle finger
+      if (c.side === 'R' && c.name === 'index' && keys.has('Tr1') && keys.has('R1') && c.q.dn) st = 'dn';
+      if (st !== c.state || sound === false) {
+        c.from = c.bones.map(b => b.quaternion.clone()); c.to = c.q[st]; c.state = st;
+        c.s = now; c.delay = reduce ? 0 : Math.random() * 45;
+      }
+    }
+    for (const k of keyObjs) {
+      const on = k.drivers.some(d => keys.has(d)), tgt = on ? k.act : k.rest;
+      if (tgt !== k.to) { k.from = k.a; k.to = tgt; k.s = now + (on ? 70 : 0); }
+    }
+  };
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+  const FT = reduce ? 90 : 230, KT = reduce ? 60 : 160;
+  function frame(now) {
+    for (const c of chains) {
+      const e = ease((now - c.s - c.delay) / FT);
+      c.bones.forEach((b, i) => b.quaternion.slerpQuaternions(c.from[i], c.to[i], e));
+    }
+    for (const k of keyObjs) { k.a = k.from + (k.to - k.from) * ease((now - k.s) / KT); k.obj.rotation.x = k.a; }
+    if (camAnim) {
+      const e = ease((now - camAnim.s) / 650);
+      camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+      frameY = camAnim.f0 + (camAnim.f1 - camAnim.f0) * e; project();
+      if (e >= 1) camAnim = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  controls.addEventListener('start', () => { camAnim = null; for (const b of $('views').children) b.setAttribute('aria-pressed', false); });
+  requestAnimationFrame(frame);
+  await load();
+}
+/* ---------- notes ---------- */
+const NOTES = [];
+const SOL = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
+const CHROMA = [['C', ''], ['C', '#'], ['D', ''], ['E', 'b'], ['E', ''], ['F', ''], ['F', '#'], ['G', ''], ['G', '#'], ['A', ''], ['B', 'b'], ['B', '']];
+for (const oc of [4, 5, 6]) CHROMA.forEach(([n, a], i) => {
+  const sym = a === '#' ? '♯' : a === 'b' ? '♭' : '';
+  const note = { id: n + a + oc, sol: SOL[n] + sym, letter: n + sym, oc, black: !!a, midi: 60 + (oc - 4) * 12 + i };
+  if (a) {   // a black key has two names: the white key below raised (♯) and the one above lowered (♭)
+    const lo = CHROMA[i - 1][0], hi = CHROMA[i + 1][0];
+    Object.assign(note, { sharpSol: SOL[lo] + '♯', flatSol: SOL[hi] + '♭', sharp: lo + '♯', flat: hi + '♭' });
+  }
+  NOTES.push(note);
+});
+NOTES.push({ id: 'C7', sol: '도', letter: 'C', oc: 7, black: false, midi: 96 });
+const noteName = n => n.black ? `${n.sharpSol}/${n.flatSol} (${n.sharp}${n.oc}/${n.flat}${n.oc})` : `${n.sol} (${n.letter}${n.oc})`;
+const FING = /*FINGERINGS*/null;
+const ALTS = /*ALTS*/null;   // alternate fingerings: id -> [[label, keys], ...]
+let alt = 0;
+const FINGER_OF = { T: ['L', 'thumb', 'down'], Tb: ['L', 'thumb', 'Bb'], Tr1: ['R', 'middle', 'tr1'], Tr2: ['R', 'ring', 'tr2'], L1: ['L', 'index', 'down'], L2: ['L', 'middle', 'down'], L3: ['L', 'ring', 'down'],
+  Gs: ['L', 'pinky', 'down'], R1: ['R', 'index', 'down'], R2: ['R', 'middle', 'down'], R3: ['R', 'ring', 'down'],
+  Eb: ['R', 'pinky', 'Eb'], Cs: ['R', 'pinky', 'Cs'], C: ['R', 'pinky', 'C'] };
+
+function piano(list) {
+  const whites = list.filter(n => !n.black);
+  let html = `<div class="piano" style="--n:${whites.length};flex-grow:${whites.length}">`, wi = 0;
+  for (const n of list) {
+    const lab = noteName(n);
+    if (!n.black) {   // solfège with the letter name and octave number (C4 = middle C) under it
+      html += `<button class="w" data-n="${n.id}" aria-label="${lab}"><strong>${n.sol}</strong><small>${n.letter}${n.oc}</small></button>`; wi++;
+    } else html += `<button class="b" data-n="${n.id}" aria-label="${lab}" style="left:${(wi / whites.length * 100).toFixed(3)}%">` +
+      `<span class="s">${n.sharpSol}</span><span class="f">${n.flatSol}</span></button>`;
+  }
+  return html + '</div>';
+}
+$('keys').innerHTML = piano(NOTES.filter(n => n.oc === 4)) + piano(NOTES.filter(n => n.oc === 5)) + piano(NOTES.filter(n => n.oc > 5));
+$('keys').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) { alt = 0; select(b.dataset.n, true); } });
+$('alt').addEventListener('click', () => { const a = ALTS[current] || []; alt = (alt + 1) % (a.length + 1); select(current, true); });
+
+function select(id, sound) {
+  current = id;
+  const alts = ALTS[id] || [];
+  if (alt > alts.length) alt = 0;
+  const n = NOTES.find(x => x.id === id), keys = new Set(alt ? alts[alt - 1][1] : FING[id]);
+  $('alt').hidden = !alts.length;
+  if (alts.length) $('alt').textContent = alt ? `기본 운지로 (지금: ${alts[alt - 1][0]})` : `다른 운지: ${alts[0][0]}`;
+  for (const b of $('keys').querySelectorAll('button[data-n]')) {
+    const on = b.dataset.n === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  }
+  for (const p of chartKeys) p.classList.toggle('on', keys.has(p.dataset.k));
+  const order = ['T', 'Tb', 'L1', 'L2', 'L3', 'Gs', 'R1', 'Tr1', 'R2', 'Tr2', 'R3', 'Eb', 'Cs', 'C'];
+  const lh = order.filter(k => keys.has(k) && FINGER_NAME[k].startsWith('왼손')).map(k => FINGER_NAME[k].replace('왼손 ', ''));
+  const rh = order.filter(k => keys.has(k) && FINGER_NAME[k].startsWith('오른손')).map(k => FINGER_NAME[k].replace('오른손 ', ''));
+  const desc = `${noteName(n)} — 왼손: ${lh.length ? lh.join(', ') : '모두 뗌'}, 오른손: ${rh.length ? rh.join(', ') : '모두 뗌'}`;
+  $('chart').setAttribute('aria-label', '플루트 운지표: ' + desc);
+  $('live').textContent = desc;
+  $('now').innerHTML = n.black ? `${n.sharpSol} / ${n.flatSol}<span>${n.sharp}${n.oc} / ${n.flat}${n.oc}</span>`
+                               : `${n.sol}<span>${n.letter}${n.oc}</span>`;
+  if (apply3D) apply3D(keys, sound);
+  if (sound) tone(n.midi);
+}
+
+/* ---------- sound: real recordings (VSCO 2 Community Edition, flute, expressive vibrato, CC0) ---------- */
+const SAMPLES = /*SAMPLES*/null;   // midi -> {file, cents}
+let actx = null, soundOn = true, voice = null;
+const bufs = {};
+function ctx() {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function sample(m) {
+  if (!bufs[m]) bufs[m] = fetch('audio/flute/' + SAMPLES[m].file).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx().decodeAudioData(b, ok, no)));
+  return bufs[m];
+}
+async function tone(midi) {
+  if (!soundOn) return;
+  try {
+    const a = ctx();
+    const base = Object.keys(SAMPLES).map(Number).reduce((b, k) => Math.abs(k - midi) < Math.abs(b - midi) ? k : b);
+    const buf = await sample(base);
+    if (voice) { const g = voice.g.gain, t = a.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.08); voice.src.stop(t + 0.1); }
+    const src = a.createBufferSource(), g = a.createGain(), t = a.currentTime;
+    src.buffer = buf;
+    src.playbackRate.value = 2 ** ((midi - base) / 12 - SAMPLES[base].cents / 1200);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.03);
+    g.gain.setValueAtTime(0.9, t + 1.35); g.gain.linearRampToValueAtTime(0, t + 1.85);
+    src.connect(g).connect(a.destination); src.start(t); src.stop(t + 1.9);
+    voice = { src, g };
+  } catch (e) { /* audio refused */ }
+}
+addEventListener('pointerdown', () => { for (const k of Object.keys(SAMPLES)) sample(k).catch(() => {}); }, { once: true });
+
+/* ---------- controls ---------- */
+$('snd').addEventListener('click', e => { soundOn = !soundOn; e.currentTarget.setAttribute('aria-pressed', soundOn); });
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  const i = NOTES.findIndex(n => n.id === current);
+  if (e.key === 'ArrowRight' && i < NOTES.length - 1) { e.preventDefault(); alt = 0; select(NOTES[i + 1].id, true); }
+  else if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); alt = 0; select(NOTES[i - 1].id, true); }
+  else if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); tone(NOTES[i].midi); }
+});
+
+select(current, false);
+init3D().catch(err => {
+  const l = $('load'); if (!l) return;
+  const webgl = /WebGL/i.test(String(err && err.message));
+  l.innerHTML = '<div style="max-width:24em;text-align:center">' + (webgl ? '이 브라우저에서는 3D 화면을 표시할 수 없습니다.' :
+    '3D 모델을 불러오지 못했습니다.') + ' 아래 운지표와 건반은 그대로 쓸 수 있습니다.</div>';
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>바이올린 운지 3D</title>
+<meta name="claude:search" content="An interactive 3D violin fingering trainer: a realistic violin and bow held by two rigged hands, with a first-position fingerboard chart (strings G D A E, note circles, finger numbers) on the dark stage beneath it. Click a solfège note on the piano-style keyboard and the left-hand finger stops the right string, the bow moves to that string and a real recorded violin note plays.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the same calm lesson page as the flute: one instrument, one chart, one keyboard.
+   IDEA: a varnished violin under warm studio light, its fingerboard chart drawn in chalk-white on the same dark ground.
+   COLOUR and TYPE: deep navy studio, chalk-white chart and ivory keys, vermilion for the active note; IBM Plex Sans KR. */
+:root{color-scheme:dark;--bg:#090e17;--ink:#e9edf4;--chalk:#eef2f8;--chalk-dim:#7f8ca3;
+  --accent:#e5482d;--accent-ink:#fff;--key:#f7f6f1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.top{background:radial-gradient(120% 70% at 50% 8%,#2a2a3c 0%,#141826 48%,var(--bg) 100%)}
+.stage{position:relative;height:clamp(340px,64svh,860px);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;
+  -webkit-mask-image:linear-gradient(#000 78%,transparent 99%);mask-image:linear-gradient(#000 78%,transparent 99%)}
+.head{position:absolute;right:0;top:0;padding:clamp(10px,1.6vw,18px) max(2.4vw,12px);display:flex;gap:8px;align-items:center;z-index:1}
+.views{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.views button,.snd{background:none;border:0;border-radius:999px;color:#c9d3e4;padding:6px 12px;min-height:34px;font-size:13px;cursor:pointer}
+.views button[aria-pressed=true]{background:#eef2f8;color:#0d1626}
+.snd{width:40px;height:40px;padding:9px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.snd svg{width:20px;height:20px}.snd .mute{display:none}
+.snd[aria-pressed=false] .wave{display:none}.snd[aria-pressed=false] .mute{display:inline}
+.views button:focus-visible,.snd:focus-visible{outline:2px solid #6aa5ff;outline-offset:2px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:#cfd8e8;font-size:15px;pointer-events:none}
+.load i{display:block;width:220px;height:4px;background:rgba(255,255,255,.15);border-radius:4px;margin-top:10px;overflow:hidden}
+.load i::after{content:"";display:block;height:100%;width:var(--p,0%);background:#eef2f8;transition:width .2s}
+.board{max-width:1060px;margin:0 auto;padding:0 max(4vw,16px) 10px}
+.board svg{display:block;width:min(100%,520px);height:auto;margin:0 auto;color:var(--chalk);overflow:visible;font-family:inherit}
+.board .str{stroke:var(--chalk-dim);transition:stroke .18s,stroke-width .18s}
+.board .str.on{stroke:var(--chalk);stroke-width:2.6}
+.board .c circle{fill:var(--bg);stroke:var(--chalk);stroke-width:1.6;transition:fill .18s,stroke .18s}
+.board .c.acc circle{stroke:var(--chalk-dim);stroke-dasharray:2.4 2.4}
+.board .c text{fill:var(--chalk);font-size:11.5px;font-weight:500;text-anchor:middle;dominant-baseline:central}
+.board .c.acc text{fill:#aab6ca;font-size:10.5px}
+.board .c.on circle{fill:var(--accent);stroke:var(--accent);stroke-dasharray:none}
+.board .c.on text{fill:#fff;font-weight:700}
+.board .fn{fill:var(--chalk-dim);font-size:12px;font-weight:600;text-anchor:middle;transition:fill .18s}
+.board .fn.on{fill:var(--accent)}
+.board .sl{fill:var(--chalk);font-size:14px;font-weight:600;text-anchor:middle;dominant-baseline:central}
+.sheet{max-width:1060px;margin:0 auto;padding:0 max(4vw,16px) 36px}
+#keys{display:flex;flex-wrap:wrap;row-gap:12px}
+.now{margin:2px 0 10px;text-align:center;font-size:16px;font-weight:600;color:var(--chalk);letter-spacing:.01em;min-height:1.3em}
+.now span{font-weight:400;color:#aab6ca;margin-left:.5em}
+.altp{margin:-4px 0 10px;text-align:center;min-height:0}
+.alt{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:999px;color:#c9d3e4;padding:5px 14px;font-size:13px;cursor:pointer}
+.alt:focus-visible{outline:2px solid #6aa5ff;outline-offset:2px}
+.piano{position:relative;display:flex;flex-basis:0;height:112px;user-select:none}
+.piano+.piano .w:first-child{border-left-width:0}
+.piano .w{flex:1;position:relative;background:var(--key);border:1px solid #c9c8c0;border-left-width:0;
+  border-radius:0 0 7px 7px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 9px;
+  cursor:pointer;color:#141820;box-shadow:inset 0 -5px 0 rgba(0,0,0,.07)}
+.piano .w:first-child{border-left-width:1px}
+.piano .w strong{font-size:17px;font-weight:600;line-height:1.1}
+.piano .w small{display:block;margin-top:3px;font-size:11px;font-weight:500;line-height:1;color:#6c707a;letter-spacing:.02em}
+.piano .b{position:absolute;top:0;width:calc(100% / var(--n) * .62);height:58%;transform:translateX(-50%);
+  background:linear-gradient(#2e3442,#0f1218);border:1px solid #000;border-top:0;border-radius:0 0 5px 5px;cursor:pointer;z-index:2;
+  padding:0 0 6px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;
+  color:#fff;font-size:12px;font-weight:600;line-height:1.1}
+.piano .b span{white-space:nowrap}
+.piano .on{background:var(--accent);color:var(--accent-ink)}
+.piano .on small{color:inherit;opacity:.8}
+.piano button:focus-visible{outline:3px solid #6aa5ff;outline-offset:-3px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:600px){.views button{padding:5px 9px;font-size:12px}.stage{height:58svh}
+  .piano{flex-basis:100%;height:104px}.piano+.piano .w:first-child{border-left-width:1px}.piano .w strong{font-size:15px}
+  .piano .w small{font-size:10px}.piano .b{font-size:11px;padding-bottom:5px}.piano .b:not(.pf) .f,.piano .b.pf .s{display:none}
+  .piano{flex-basis:auto;flex-grow:0!important;width:calc(100% * var(--n) / 7)}}
+@media(prefers-reduced-motion:reduce){.board *,.load i::after{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top">
+<section class="stage" id="stage" aria-label="3D 바이올린과 손 모델">
+  <h1 class="sr">바이올린 운지 3D</h1>
+  <div class="head">
+    <div class="views" id="views" role="group" aria-label="시점">
+      <button data-v="player" aria-pressed="true">연주자</button>
+      <button data-v="top" aria-pressed="false">위</button>
+      <button data-v="lh" aria-pressed="false">왼손</button>
+      <button data-v="bow" aria-pressed="false">활</button>
+    </div>
+    <button class="snd" id="snd" aria-pressed="true" aria-label="소리 켜기/끄기"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path class="mute" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="load" id="load"><div>3D 모델을 불러오는 중… <span id="loadTxt"></span><i id="bar"></i></div></div>
+</section>
+<section class="board">
+  <svg id="chart" role="img" aria-label="바이올린 지판 운지표"></svg>
+</section>
+</div>
+<main class="sheet">
+  <p class="now" id="now" aria-hidden="true"></p>
+  <p class="altp"><button class="alt" id="alt" hidden></button></p>
+  <div id="keys"></div>
+  <p class="sr" id="live" aria-live="polite"></p>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FING = {"G3": {"string": "G", "semis": 0, "finger": 0}, "G#3": {"string": "G", "semis": 1, "finger": 1}, "A3": {"string": "G", "semis": 2, "finger": 1}, "Bb3": {"string": "G", "semis": 3, "finger": 2}, "B3": {"string": "G", "semis": 4, "finger": 2}, "C4": {"string": "G", "semis": 5, "finger": 3}, "C#4": {"string": "G", "semis": 6, "finger": 3}, "D4": {"string": "D", "semis": 0, "finger": 0}, "Eb4": {"string": "D", "semis": 1, "finger": 1}, "E4": {"string": "D", "semis": 2, "finger": 1}, "F4": {"string": "D", "semis": 3, "finger": 2}, "F#4": {"string": "D", "semis": 4, "finger": 2}, "G4": {"string": "D", "semis": 5, "finger": 3}, "G#4": {"string": "D", "semis": 6, "finger": 3}, "A4": {"string": "A", "semis": 0, "finger": 0}, "Bb4": {"string": "A", "semis": 1, "finger": 1}, "B4": {"string": "A", "semis": 2, "finger": 1}, "C5": {"string": "A", "semis": 3, "finger": 2}, "C#5": {"string": "A", "semis": 4, "finger": 2}, "D5": {"string": "A", "semis": 5, "finger": 3}, "Eb5": {"string": "A", "semis": 6, "finger": 3}, "E5": {"string": "E", "semis": 0, "finger": 0}, "F5": {"string": "E", "semis": 1, "finger": 1}, "F#5": {"string": "E", "semis": 2, "finger": 1}, "G5": {"string": "E", "semis": 3, "finger": 2}, "G#5": {"string": "E", "semis": 4, "finger": 2}, "A5": {"string": "E", "semis": 5, "finger": 3}, "Bb5": {"string": "E", "semis": 6, "finger": 3}, "B5": {"string": "E", "semis": 7, "finger": 4}};   // id -> {string, semis, finger}
+const ALTS = {"D4": [["4지 (G현)", {"string": "G", "semis": 7, "finger": 4}]], "A4": [["4지 (D현)", {"string": "D", "semis": 7, "finger": 4}]], "E5": [["4지 (A현)", {"string": "A", "semis": 7, "finger": 4}]]};         // id -> [[label, {string, semis, finger}], ...]
+const SAMPLES = {"57": {"file": "57.mp3", "cents": -0.6}, "69": {"file": "69.mp3", "cents": 6.9}, "81": {"file": "81.mp3", "cents": -6.4}, "93": {"file": "93.mp3", "cents": 13.0}, "60": {"file": "60.mp3", "cents": 4.4}, "72": {"file": "72.mp3", "cents": 3.6}, "84": {"file": "84.mp3", "cents": -4.3}, "96": {"file": "96.mp3", "cents": 0.6}, "64": {"file": "64.mp3", "cents": 2.2}, "76": {"file": "76.mp3", "cents": 6.3}, "88": {"file": "88.mp3", "cents": 10.7}, "55": {"file": "55.mp3", "cents": -0.9}, "67": {"file": "67.mp3", "cents": 0.2}, "79": {"file": "79.mp3", "cents": 2.1}, "91": {"file": "91.mp3", "cents": 16.2}};   // midi -> {file, cents}
+const STRINGS = ['G', 'D', 'A', 'E'], OPEN = { G: 55, D: 62, A: 69, E: 76 };
+const FNAME = ['개방현', '1지 (검지)', '2지 (중지)', '3지 (약지)', '4지 (새끼)'];
+let current = 'A4', alt = 0;
+
+/* ---------- notes ---------- */
+const SOL = { C: '도', D: '레', E: '미', F: '파', G: '솔', A: '라', B: '시' };
+const CHROMA = [['C', ''], ['C', '#'], ['D', ''], ['E', 'b'], ['E', ''], ['F', ''], ['F', '#'], ['G', ''], ['G', '#'], ['A', ''], ['B', 'b'], ['B', '']];
+const NOTES = [];
+for (let m = 55; m < 84; m++) {
+  const i = m % 12, oc = Math.floor(m / 12) - 1, [n, a] = CHROMA[i];
+  const sym = a === '#' ? '♯' : a === 'b' ? '♭' : '';
+  const note = { id: n + a + oc, sol: SOL[n] + sym, letter: n + sym, oc, black: !!a, midi: m };
+  if (a) {
+    const lo = CHROMA[i - 1][0], hi = CHROMA[i + 1][0];
+    Object.assign(note, { sharpSol: SOL[lo] + '♯', flatSol: SOL[hi] + '♭', sharp: lo + '♯', flat: hi + '♭' });
+  }
+  NOTES.push(note);
+}
+const byMidi = m => NOTES.find(n => n.midi === m);
+const flatFirst = n => n.flat === 'B♭' || n.flat === 'E♭';
+const noteName = n => !n.black ? `${n.sol} (${n.letter}${n.oc})` : flatFirst(n) ? `${n.flatSol}/${n.sharpSol} (${n.flat}${n.oc}/${n.sharp}${n.oc})` : `${n.sharpSol}/${n.flatSol} (${n.sharp}${n.oc}/${n.flat}${n.oc})`;
+
+/* ---------- fingerboard chart: strings G D A E, nut on the left, stops at their true spacing ---------- */
+const chart = $('chart');
+const X0 = 70, XS = 4050, ROW = { E: 40, A: 76, D: 112, G: 148 }, R = 14;
+const stopX = k => X0 + XS * 0.328 * (1 - 2 ** (-k / 12));
+const colX = k => k === 0 ? 44 : stopX(k) - 8;
+const cells = {};   // `${string}${semis}` -> <g>
+{
+  const W = colX(7) + 26;
+  chart.setAttribute('viewBox', `0 0 ${W.toFixed(0)} 166`);
+  let h = '';
+  // finger numbers over the columns they cover in first position
+  for (const [f, ks] of [[1, [1, 2]], [2, [3, 4]], [3, [5, 6]], [4, [7]]]) {
+    const x = (colX(ks[0]) + colX(ks[ks.length - 1])) / 2;
+    h += `<text class="fn" data-f="${f}" x="${x.toFixed(1)}" y="14">${f}</text>`;
+  }
+  for (const s of STRINGS) {
+    h += `<text class="sl" x="14" y="${ROW[s]}">${s}</text>`;
+    h += `<line class="str" data-s="${s}" x1="${X0}" x2="${(colX(7) + 26).toFixed(1)}" y1="${ROW[s]}" y2="${ROW[s]}" stroke-width="${{ G: 2.0, D: 1.7, A: 1.4, E: 1.0 }[s]}"/>`;
+  }
+  h += `<line x1="${X0}" x2="${X0}" y1="${ROW.E - 16}" y2="${ROW.G + 16}" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>`;
+  for (const s of STRINGS) for (let k = 0; k <= 7; k++) {
+    const n = byMidi(OPEN[s] + k);
+    // accidentals by the usual first-position spelling: B♭ and E♭, the rest as sharps
+    const lab = !n.black ? n.sol : (n.flat === 'B♭' || n.flat === 'E♭' ? n.flatSol : n.sharpSol);
+    h += `<g class="c${n.black ? ' acc' : ''}" data-c="${s}${k}"><circle cx="${colX(k).toFixed(1)}" cy="${ROW[s]}" r="${n.black ? R - 2 : R}"/>` +
+         `<text x="${colX(k).toFixed(1)}" y="${ROW[s] + 0.5}">${lab}</text></g>`;
+  }
+  chart.innerHTML = h;
+  for (const g of chart.querySelectorAll('.c')) cells[g.dataset.c] = g;
+}
+
+/* ---------- three.js stage ---------- */
+let apply3D = null;
+async function init3D() {
+  const THREE = await import('three');
+  const [{ GLTFLoader }, { OrbitControls }] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/controls/OrbitControls.js')]);
+  const stage = $('stage');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;   // keeps the warm varnish saturated
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  // warm studio: broad soft boxes (the varnish shows long soft highlights, not hard glints)
+  function studio() {
+    const env = new THREE.Scene();
+    env.add(new THREE.Mesh(new THREE.BoxGeometry(14, 9, 14), new THREE.MeshBasicMaterial({ color: 0x3a3a48, side: THREE.BackSide })));
+    const panel = (w, h, hex, k, pos) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(hex).multiplyScalar(k), side: THREE.DoubleSide }));
+      m.position.set(...pos); m.lookAt(0, 0, 0); env.add(m);
+    };
+    panel(8, 5, 0xfff2e2, 1.6, [0.5, 4.4, 0.6]);
+    panel(6, 1.2, 0xffffff, 4.0, [-2.0, 2.6, 2.4]);
+    panel(6, 1.0, 0xdfe8ff, 2.2, [2.5, 1.8, -3.0]);
+    panel(9, 3.0, 0xffe9d4, 0.6, [0, -2.4, 0.5]);
+    panel(1.6, 3.0, 0xffffff, 1.4, [-5, 1.0, 0.5]);
+    panel(1.6, 3.0, 0xffffff, 1.2, [5, 1.0, -0.5]);
+    return env;
+  }
+  scene.environment = pmrem.fromScene(studio(), 0.02).texture;
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  window.__v = { camera, controls, scene };
+  controls.enableDamping = true; controls.minDistance = 0.1; controls.maxDistance = 2.4;
+  const key = new THREE.DirectionalLight(0xfff0e0, 2.4);
+  key.position.set(0.2, 0.9, 0.35); key.castShadow = true;
+  Object.assign(key.shadow.camera, { left: -0.5, right: 0.5, top: 0.5, bottom: -0.5, near: 0.2, far: 2.5 });
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.0015;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xc6d6ff, 1.0); rim.position.set(-0.6, 0.35, -0.5); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xfff4e8, 0x1a1e2a, 0.35));
+
+  // Three.js frame = neck frame (x along the strings from the nut, z up from the fingerboard) with y-up.
+  // t: orbit target, d: direction to the camera, hw: half width (m) to fit across the stage
+  const VIEWS = {
+    player: { t: [0.15, 0.0, -0.04], d: [0.78, 0.56, 0.28], hw: 0.36, nhw: 0.24, fy: 0.47 },
+    top:    { t: [0.20, 0.0, -0.06], d: [0.0, 0.96, 0.28], hw: 0.36, nhw: 0.2, fy: 0.48 },
+    lh:     { t: [0.045, -0.01, 0.0], d: [0.18, 0.50, 0.85], hw: 0.10, nhw: 0.075, fy: 0.52 },
+    bow:    { t: 'bow', d: 'bow', hw: 0.21, nhw: 0.14, fy: 0.5 },
+  };
+  let frameY = VIEWS.player.fy, camAnim = null, curView = 'player', bowTarget = new THREE.Vector3(0.3, 0.05, -0.2), bowDir = new THREE.Vector3(0.55, 0.62, -0.56);
+  function viewPose(name) {
+    const v = VIEWS[name], asp = camera.aspect, narrow = asp < 1.25;
+    const hw = narrow ? v.nhw : v.hw, t = v.t === 'bow' ? bowTarget.clone() : new THREE.Vector3(...v.t);
+    const hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * asp);
+    return { pos: t.clone().add((v.d === 'bow' ? bowDir.clone() : new THREE.Vector3(...v.d)).normalize().multiplyScalar(hw / Math.tan(hf))), t };
+  }
+  function setView(name, instant) {
+    const p = viewPose(name);
+    for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.v === name);
+    curView = name;
+    if (instant || reduce) { frameY = VIEWS[name].fy; project(); camera.position.copy(p.pos); controls.target.copy(p.t); controls.update(); return; }
+    camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p.pos, t1: p.t, s: performance.now(), f0: frameY, f1: VIEWS[name].fy };
+  }
+  $('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setView(b.dataset.v); });
+  function project() {
+    const w = stage.clientWidth, h = stage.clientHeight, fullH = 2 * frameY * h;
+    camera.aspect = w / fullH;
+    const vfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) / camera.aspect);
+    camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vfov), 12, 46);
+    camera.setViewOffset(w, fullH, 0, 0, w, h);
+    camera.updateProjectionMatrix();
+  }
+  function resize() { renderer.setSize(stage.clientWidth, stage.clientHeight, false); project(); }
+  const ro = new ResizeObserver(() => { const prev = camera.aspect; resize(); if (curView && !camAnim && Math.abs(prev - camera.aspect) > 0.05) setView(curView, true); });
+  ro.observe(stage); resize(); setView('player', true);
+
+  /* ---------- wood: grain drawn in the shader from the world position (the model has no UVs) ---------- */
+  const NOISE = `
+    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+      return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }`;
+  const BUMP = { spruce: '0.000035', flame: '0.000012', plain: '0.000010' };
+  function wood(mat, kind) {
+    mat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      const g = kind === 'spruce' ?
+        // spruce top: straight grain along the length, rings close at the centre joint and wider toward the
+        // edges; dark latewood lines soak up more varnish; faint silk (medullary rays) across the grain
+        `float zc = abs(vWP.z) * 1000.0, xm = vWP.x * 1000.0;
+         float sp = 1.05 + 1.25 * smoothstep(0.0, 95.0, zc);
+         float u = zc / sp + 0.30 * sin(xm * 0.031 + zc * 0.05) + 0.9 * vn(vec2(xm * 0.006, zc * 0.03));
+         float ph = fract(u), ring = floor(u);
+         // each year differs: some latewood lines are dark and crisp, others faint; the width wanders too
+         float yr = h21(vec2(ring, 7.0)), wl = 0.62 + 0.22 * h21(vec2(ring, 3.0));
+         float late = smoothstep(wl, wl + 0.16, ph) * (1.0 - smoothstep(0.90, 1.0, ph));
+         late *= (0.35 + 0.75 * yr) * (0.75 + 0.5 * vn(vec2(xm * 0.012, ring * 1.7)));
+         late = mix(late, 0.22, clamp(fwidth(u) * 1.6, 0.0, 1.0));
+         float silk = smoothstep(0.78, 1.0, vn(vec2(xm * 0.45, zc * 2.2)));
+         vec3 c = diffuseColor.rgb * mix(1.0, 0.58, late) * (0.90 + 0.16 * vn(vec2(xm * 0.004, zc * 0.07)));
+         // the varnish lies thinner (more golden) over the arch and pools darker toward the edges
+         c *= mix(vec3(1.10, 1.06, 0.98), vec3(0.70, 0.60, 0.55), smoothstep(35.0, 105.0, zc));
+         diffuseColor.rgb = c * (1.0 + 0.10 * silk);
+         woodH = late * 0.9 + 0.25 * vn(vec2(xm * 0.9, zc * 3.0)); woodR = 0.10 * late - 0.05 * silk;` :
+        kind === 'flame' ?
+        // flamed maple (back, ribs, scroll): slanting bands of light and dark that flip with the light,
+        // mirrored about the centre joint, over fine straight grain
+        `float zc = abs(vWP.z) * 1000.0, xm = vWP.x * 1000.0;
+         float a = xm * 0.9 + zc * 0.65;
+         float fl = 0.5 + 0.5 * sin(a / 2.4 + 2.4 * vn(vec2(a * 0.025, zc * 0.05)));
+         fl = mix(pow(fl, 1.6), 0.42, clamp(fwidth(a / 2.4) * 0.6, 0.0, 1.0));
+         float fine = vn(vec2(xm * 0.07, (zc + vWP.y * 1000.0) * 2.4));
+         diffuseColor.rgb *= mix(vec3(1.06, 1.03, 0.98), vec3(0.74, 0.64, 0.58), smoothstep(40.0, 105.0, zc));
+         diffuseColor.rgb *= (0.68 + 0.50 * fl) * (0.92 + 0.12 * fine) * (0.92 + 0.14 * vn(vec2(xm * 0.01, zc * 0.02)));
+         woodH = 0.55 * fine + 0.25 * vn(vec2(xm * 0.6, zc * 6.0)); woodR = 0.08 * (fine - 0.5) - 0.06 * (fl - 0.5);` :
+        // plain maple / pernambuco: fine streaks along x
+        `float fine = vn(vec2(vWP.x * 60.0, (vWP.y + vWP.z) * 1400.0));
+         diffuseColor.rgb *= 0.86 + 0.22 * fine;
+         woodH = fine; woodR = 0.08 * (fine - 0.5);`;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + NOISE)
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat woodH = 0.0, woodR = 0.0;\n' + g)
+        // pores and grain change how rough the matte finish is from line to line
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + woodR, 0.0, 1.0);')
+        // and give it a faint relief (screen-space bump from the grain height), faded where the grain is finer than a pixel
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+            vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+            float hb = woodH * ${BUMP[kind]};
+            float dbx = dFdx(hb), dby = dFdy(hb);
+            float fade = 1.0 - clamp((abs(dbx) + abs(dby)) * 1.5e4, 0.0, 0.85);
+            vec3 gr = sign(det) * (dbx * r1 + dby * r2) * fade;
+            normal = normalize(abs(det) * normal - gr); }`);
+    };
+    return mat;
+  }
+
+  /* ---------- model + rig ---------- */
+  let D = null, bowRig = null; const chains = [], strs = {}, bowPose = {};
+  const toThree = p => new THREE.Vector3(p[0], p[2], -p[1]);
+  function solveQuats(bones, pts) {
+    const rest = bones.slice(0, 3).map(b => b.quaternion.clone());
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), wq = new THREE.Quaternion(), pq = new THREE.Quaternion();
+    for (let i = 0; i < 3; i++) {
+      const bone = bones[i];
+      bone.updateWorldMatrix(true, true);
+      bone.getWorldPosition(a); bones[i + 1].getWorldPosition(b);
+      const cur = b.sub(a).normalize(), want = pts[i + 1].clone().sub(pts[i]).normalize();
+      const dq = new THREE.Quaternion().setFromUnitVectors(cur, want);
+      bone.getWorldQuaternion(wq); bone.parent.getWorldQuaternion(pq);
+      bone.quaternion.copy(pq.invert().multiply(dq.multiply(wq)));
+    }
+    const out = bones.slice(0, 3).map(b => b.quaternion.clone());
+    bones.slice(0, 3).forEach((b, i) => b.quaternion.copy(rest[i]));
+    bones[0].updateWorldMatrix(true, true);
+    return out;
+  }
+  function jsonToGlb(bytes) {   // violin.json is glTF JSON with an embedded buffer (the host does not serve .glb)
+    const doc = JSON.parse(new TextDecoder().decode(bytes));
+    const uri = doc.buffers[0].uri; delete doc.buffers[0].uri;
+    const bin0 = Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), c => c.charCodeAt(0));
+    const pad4 = n => (n + 3) & ~3;
+    const js = new TextEncoder().encode(JSON.stringify(doc));
+    const jl = pad4(js.length), bl = pad4(bin0.length), total = 12 + 8 + jl + 8 + bl;
+    const out = new Uint8Array(total), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+    dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); out.fill(0x20, 20, 20 + jl); out.set(js, 20);
+    const b = 20 + jl; dv.setUint32(b, bl, true); dv.setUint32(b + 4, 0x004E4942, true); out.set(bin0, b + 8);
+    return out.buffer;
+  }
+  async function load() {
+    const res = await fetch('violin.json');
+    const total = +res.headers.get('Content-Length') || 0;
+    const reader = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      parts.push(value); got += value.length;
+      $('loadTxt').textContent = (got / 1048576).toFixed(1) + (total ? ' / ' + (total / 1048576).toFixed(1) : '') + ' MB';
+      if (total) $('bar').style.setProperty('--p', (100 * got / total).toFixed(0) + '%');
+    }
+    const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    const gltf = await new GLTFLoader().parseAsync(jsonToGlb(buf), '');
+    const root = gltf.scene; scene.add(root);
+    D = JSON.parse(root.userData.violin_data);
+    const phys = (hex, o) => new THREE.MeshPhysicalMaterial(Object.assign({ color: hex }, o));
+    const varnish = { roughness: 0.7, specularIntensity: 0.5, envMapIntensity: 0.5 };
+    const MAT = {
+      VarnishTop: wood(phys(0x6a3c1c, varnish), 'spruce'),
+      VarnishMaple: wood(phys(0x552914, varnish), 'flame'),
+      NeckMaple: wood(phys(0x8f6034, { roughness: 0.62, specularIntensity: 0.6, envMapIntensity: 0.55 }), 'plain'),
+      Ebony: phys(0x17130f, { roughness: 0.55, specularIntensity: 0.7 }),
+      Purfling: phys(0x1a120c, { roughness: 0.5 }),
+      Inside: phys(0x1d0f06, { roughness: 0.9 }),
+      BridgeMaple: wood(phys(0xd9b98c, { roughness: 0.6 }), 'plain'),
+      Pernambuco: wood(phys(0x5c2410, { roughness: 0.5, specularIntensity: 0.7 }), 'plain'),
+      BowHair: phys(0xf0ebe0, { roughness: 0.65, sheen: 0.6, sheenColor: new THREE.Color(0xffffff) }),
+      Skin: new THREE.MeshPhysicalMaterial({ vertexColors: true, color: 0xd09a82, roughness: 0.52, sheen: 0.45, sheenRoughness: 0.55,
+        sheenColor: new THREE.Color(0xff8a70), clearcoat: 0.06, clearcoatRoughness: 0.5 }),
+    };
+    const sleeve = new THREE.MeshStandardMaterial({ color: 0x090c13, roughness: 1.0, envMapIntensity: 0.4, vertexColors: true, transparent: true });
+    root.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = true; m.receiveShadow = true;
+      const n = /^(Pegbox|Scroll)/.test(m.name) || /^(Pegbox|Scroll)/.test(m.parent && m.parent.name) ? 'VarnishMaple' : m.material.name;
+      if (MAT[n]) m.material = MAT[n];
+      else if (n === 'Sleeve') {
+        const c1 = m.geometry.getAttribute('color_1');
+        if (c1 && c1.itemSize === 4) m.geometry.setAttribute('color', c1);
+        m.material = sleeve;
+      }
+      else if (n === 'Nail') { m.material.roughness = 0.28; m.material.color.set(0xe6b3a6); }
+      else if (/^String|Nickel|Wrap/.test(n)) { m.material.metalness = 1; m.material.roughness = 0.2; }
+    });
+    // left-hand finger chains (rest: hovering over the D string)
+    for (const [name, e] of Object.entries(D.hands.L)) {
+      const bones = e.bones.map(n => root.getObjectByName(n));
+      const q = {};
+      for (const [st, pts] of Object.entries(e.states)) q[st] = solveQuats(bones, pts.map(toThree));
+      chains.push({ name, bones: bones.slice(0, 3), q, state: 'upD', from: q.upD, to: q.upD, s: 0, delay: 0 });
+    }
+    // speaking lengths of the strings: keep the rest positions to bend the stopped one onto the board
+    for (const s of STRINGS) {
+      const m = root.getObjectByName('Str_' + s);
+      if (!m) continue;
+      const mesh = m.isMesh ? m : m.children.find(c => c.isMesh);
+      const pos = mesh.geometry.attributes.position;
+      strs[s] = { pos, rest: Float32Array.from(pos.array), xp: null, zp: 0, a: 0, from: 0, to: 0, s: 0 };
+    }
+    // bow + right hand: one rig, posed per string from the matrices in the scene data (Blender frame -> y-up)
+    bowRig = root.getObjectByName('BowRig');
+    const C = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1), Ci = C.clone().invert();
+    for (const s of STRINGS) {
+      const Mb = new THREE.Matrix4().set(...D.bow[s].flat());
+      const M3 = C.clone().multiply(Mb).multiply(Ci), p = new THREE.Vector3(), q = new THREE.Quaternion();
+      M3.decompose(p, q, new THREE.Vector3());
+      bowPose[s] = { p, q, dir: new THREE.Vector3(1, 0, 0).applyQuaternion(q) };
+    }
+    bowState.from = bowState.to = 'D';
+    bowRig.matrixAutoUpdate = true;
+    const hand = root.getObjectByName('R_wrist') || bowRig;
+    hand.updateWorldMatrix(true, false);
+    const rb = new THREE.Box3();
+    root.traverse(m => { if (m.isSkinnedMesh && /^R/.test(m.name)) rb.expandByObject(m); });
+    {
+      const q = bowPose.D.q, ax = v => new THREE.Vector3(v[0], v[2], -v[1]).applyQuaternion(q);   // Blender bow-frame vector -> world
+      // bow frame: +x toward the tip, +y toward the player, +z from the hair up to the stick
+      bowTarget = bowPose.D.p.clone().addScaledVector(ax([1, 0, 0]), 0.075).addScaledVector(ax([0, 0, 1]), 0.012);
+      bowDir = ax([0.12, -1, 0.3]).normalize();
+    }
+    $('load').remove();
+    select(current, false);
+  }
+  // bow along its own axis: x is the offset from the middle of the stroke (m), carried continuously from
+  // stroke to stroke. A new note starts the next stroke from wherever the bow is, at the speed it has: the old
+  // motion runs out over ~70 ms while the new one builds up, so the change of bow is one smooth reversal
+  // (no jump, no stop-and-restart), and a note pressed mid-stroke simply turns the bow around there.
+  const bowState = { from: 'D', to: 'D', s: 0, fp: null, fq: null, dir: 1, x0: 0.08, v0: 0, x1: 0.08, ss: -1e9, T: 1 };   // at rest at the tip end, as if after a down-bow
+  const BOW_TAU = 70;
+  // stroke profile: the bow gets up to speed quickly (first 12 %), draws evenly, then eases into the end (last 25 %)
+  const PROF = (() => {
+    const N = 400, a = 0.12, d = 0.25, sm = x => x * x * (3 - 2 * x), v = [], S = [0];
+    for (let i = 0; i <= N; i++) { const u = i / N; v.push(u < a ? sm(u / a) : u > 1 - d ? sm((1 - u) / d) : 1); }
+    for (let i = 1; i <= N; i++) S.push(S[i - 1] + (v[i] + v[i - 1]) / 2);
+    const k = S[N]; return { N, S: S.map(x => x / k), v: v.map(x => x * N / k) };
+  })();
+  function bowAt(now) {
+    const b = bowState, t = Math.max(0, now - b.ss), e = Math.exp(-t / BOW_TAU), m = b.x1 - b.x0 - b.v0 * BOW_TAU;
+    let S = 1, dS = 0;
+    if (t < b.T) { const f = t / b.T * PROF.N, i = Math.floor(f), r = f - i;
+      S = PROF.S[i] + (PROF.S[i + 1] - PROF.S[i]) * r; dS = (PROF.v[i] + (PROF.v[i + 1] - PROF.v[i]) * r) / b.T; }
+    return [b.x0 + b.v0 * BOW_TAU * (1 - e) + m * S, b.v0 * e + m * dS];
+  }
+  apply3D = (f, sound) => {
+    if (!D) return;
+    const now = performance.now();
+    const names = ['index', 'middle', 'ring', 'pinky'];
+    // lower fingers stay down behind the playing one (usual first-position frame), at least a whole step apart
+    const behind = { 1: 2, 2: f.semis >= 5 ? 4 : 3, 3: 5 }, down = {};
+    for (let j = f.finger - 1, next = f.semis; j >= 1; j--) if (behind[j] <= next - 2) { down[j] = behind[j]; next = behind[j]; }
+    for (const c of chains) {
+      const j = names.indexOf(c.name) + 1;
+      let st = 'up' + f.string;
+      if (f.finger && j === f.finger) st = f.string + f.semis;
+      else if (down[j]) st = f.string + down[j];
+      if (!c.q[st]) st = 'up' + f.string;
+      if (st !== c.state || sound === false) {
+        c.from = c.bones.map(b => b.quaternion.clone()); c.to = c.q[st]; c.state = st;
+        c.s = now; c.delay = reduce ? 0 : Math.random() * 40;
+      }
+    }
+    for (const s of STRINGS) {
+      const S = strs[s]; if (!S) continue;
+      const on = s === f.string && f.semis > 0;
+      if (on) {
+        const p = D.press[s][String(f.semis)];
+        if (S.a > 0.01 && S.xp) { S.px0 = S.xp; S.pz0 = S.zp; S.ps = now; }   // already stopped: slide to the new stop
+        else { S.px0 = p[0]; S.pz0 = p[2]; S.ps = now; }
+        S.px1 = p[0]; S.pz1 = p[2];
+        if (S.to !== 1) { S.from = S.a; S.to = 1; S.s = now + 90; }
+      } else if (S.to !== 0) { S.from = S.a; S.to = 0; S.s = now + 120; }
+    }
+    if (bowState.to !== f.string) {
+      // cross from wherever the bow is now (it may still be on its way from an earlier string)
+      bowState.fp = bowRig && bowRig.userData.p ? bowRig.userData.p.clone() : null; bowState.fq = bowRig ? bowRig.quaternion.clone() : null;
+      bowState.from = bowState.to; bowState.to = f.string; bowState.s = now;
+    }
+    if (sound && !reduce) {
+      const [x, v] = bowAt(now);
+      // turn the bow around: against the way it is moving, or the other way from the last stroke when it is at rest
+      const dir = Math.abs(v) > 1e-5 ? -Math.sign(v) : -bowState.dir;
+      const x1 = dir * STROKE / 2;
+      Object.assign(bowState, { dir, x0: x, v0: v, x1, ss: now,
+        T: Math.max(650, STROKE_T * Math.abs(x1 - x) / STROKE) });
+    }
+  };
+  const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+  const FT = reduce ? 90 : 230, BT = reduce ? 60 : 260, STROKE = 0.16, STROKE_T = 1650;
+  const pv = new THREE.Vector3(), qv = new THREE.Quaternion();
+  function bendString(S, s, k) {
+    const st = D.strings[s], L = D.scale, n0 = st.nut[2], b0 = st.bridge[2], p = S.pos.array, r = S.rest;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = r[i];
+      let dz = 0;
+      if (k > 0 && S.xp) {
+        const zr = n0 + (b0 - n0) * (x / L);
+        const zn = x <= S.xp ? n0 + (S.zp - n0) * (x / S.xp) : S.zp + (b0 - S.zp) * ((x - S.xp) / (L - S.xp));
+        dz = (zn - zr) * k;
+      }
+      p[i + 1] = r[i + 1] + dz;
+    }
+    S.pos.needsUpdate = true;
+  }
+  function frame(now) {
+    for (const c of chains) {
+      const e = ease((now - c.s - c.delay) / FT);
+      c.bones.forEach((b, i) => b.quaternion.slerpQuaternions(c.from[i], c.to[i], e));
+    }
+    if (D) {
+      for (const s of STRINGS) {
+        const S = strs[s]; if (!S) continue;
+        const k = S.from + (S.to - S.from) * ease((now - S.s) / 140);
+        let moved = false;
+        if (S.ps !== undefined) {
+          const e = ease((now - S.ps) / FT), x = S.px0 + (S.px1 - S.px0) * e, z = S.pz0 + (S.pz1 - S.pz0) * e;
+          if (x !== S.xp || z !== S.zp) { S.xp = x; S.zp = z; moved = true; }
+        }
+        if (moved || Math.abs(k - S.a) > 1e-4 || (k === 0 && S.a !== 0)) { S.a = k; bendString(S, s, k); }
+      }
+      if (bowRig) {
+        const b = bowPose[bowState.to], e = ease((now - bowState.s) / BT);
+        pv.lerpVectors(bowState.fp || bowPose[bowState.from].p, b.p, e);
+        qv.slerpQuaternions(bowState.fq || bowPose[bowState.from].q, b.q, e);
+        bowRig.userData.p = (bowRig.userData.p || new THREE.Vector3()).copy(pv);
+        // stroke along the bow's current axis (it turns with the bow during a string crossing)
+        const ax = new THREE.Vector3(1, 0, 0).applyQuaternion(qv);
+        bowRig.position.copy(pv).addScaledVector(ax, bowAt(now)[0]);
+        bowRig.quaternion.copy(qv);
+      }
+    }
+    if (camAnim) {
+      const e = ease((now - camAnim.s) / 650);
+      camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+      frameY = camAnim.f0 + (camAnim.f1 - camAnim.f0) * e; project();
+      if (e >= 1) camAnim = null;
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  controls.addEventListener('start', () => { camAnim = null; curView = null; for (const b of $('views').children) b.setAttribute('aria-pressed', false); });
+  requestAnimationFrame(frame);
+  await load();
+}
+
+/* ---------- keyboard ---------- */
+function piano(list) {
+  const whites = list.filter(n => !n.black);
+  let html = `<div class="piano" style="--n:${whites.length};flex-grow:${whites.length}">`, wi = 0;
+  for (const n of list) {
+    const lab = noteName(n);
+    if (!n.black) {
+      html += `<button class="w" data-n="${n.id}" aria-label="${lab}"><strong>${n.sol}</strong><small>${n.letter}${n.oc}</small></button>`; wi++;
+    } else html += `<button class="b${flatFirst(n) ? ' pf' : ''}" data-n="${n.id}" aria-label="${lab}" style="left:${(wi / whites.length * 100).toFixed(3)}%">` +
+      (flatFirst(n) ? `<span class="f">${n.flatSol}</span><span class="s">${n.sharpSol}</span>` : `<span class="s">${n.sharpSol}</span><span class="f">${n.flatSol}</span>`) + `</button>`;
+  }
+  return html + '</div>';
+}
+$('keys').innerHTML = [3, 4, 5].map(oc => piano(NOTES.filter(n => n.oc === oc))).join('');
+$('keys').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) { alt = 0; select(b.dataset.n, true); } });
+$('alt').addEventListener('click', () => { const a = ALTS[current] || []; alt = (alt + 1) % (a.length + 1); select(current, true); });
+
+function select(id, sound) {
+  current = id;
+  const alts = ALTS[id] || [];
+  if (alt > alts.length) alt = 0;
+  const n = NOTES.find(x => x.id === id), f = alt ? alts[alt - 1][1] : FING[id];
+  $('alt').hidden = !alts.length;
+  if (alts.length) $('alt').textContent = alt ? `기본 운지로 (지금: ${alts[alt - 1][0]})` : `다른 운지: ${alts[0][0]}`;
+  for (const b of $('keys').querySelectorAll('button[data-n]')) {
+    const on = b.dataset.n === id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  }
+  for (const [k, g] of Object.entries(cells)) g.classList.toggle('on', k === f.string + f.semis);
+  for (const l of chart.querySelectorAll('.str')) l.classList.toggle('on', l.dataset.s === f.string);
+  for (const t of chart.querySelectorAll('.fn')) t.classList.toggle('on', +t.dataset.f === f.finger);
+  const where = `${f.string}현 · ${FNAME[f.finger]}`;
+  const desc = `${noteName(n)} — ${where}`;
+  chart.setAttribute('aria-label', '바이올린 지판 운지표: ' + desc);
+  $('live').textContent = desc;
+  $('now').innerHTML = (!n.black ? `${n.sol}<span>${n.letter}${n.oc}</span>` : flatFirst(n) ? `${n.flatSol} / ${n.sharpSol}<span>${n.flat}${n.oc} / ${n.sharp}${n.oc}</span>` : `${n.sharpSol} / ${n.flatSol}<span>${n.sharp}${n.oc} / ${n.flat}${n.oc}</span>`) +
+    `<span>${where}</span>`;
+  if (apply3D) apply3D(f, sound);
+  if (sound) setTimeout(() => play(n.midi), reduce ? 0 : 140);
+}
+
+/* ---------- sound: real recordings (VSCO 2 Community Edition, solo violin, arco vibrato, CC0) ---------- */
+let actx = null, soundOn = true, voice = null, playSeq = 0;
+const bufs = {};
+function ctx() {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if (actx.state === 'suspended') actx.resume();
+  return actx;
+}
+const nearest = midi => Object.keys(SAMPLES).map(Number).reduce((b, k) => Math.abs(k - midi) < Math.abs(b - midi) ? k : b);
+function sample(m) {
+  if (!bufs[m]) bufs[m] = fetch('audio/violin/' + SAMPLES[m].file).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx().decodeAudioData(b, ok, no)));
+  return bufs[m];
+}
+async function play(midi) {
+  if (!soundOn) return;
+  try {
+    const a = ctx();
+    const base = nearest(midi);
+    const my = ++playSeq;
+    const buf = await sample(base);
+    if (my !== playSeq) return;          // a newer note was asked for while this one loaded
+    if (voice) { const g = voice.g.gain, t = a.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 0.15); voice.src.stop(t + 0.17); }   // overlap with the next note's attack: legato
+    const src = a.createBufferSource(), g = a.createGain(), t = a.currentTime;
+    src.buffer = buf;
+    src.playbackRate.value = 2 ** ((midi - base) / 12 - SAMPLES[base].cents / 1200);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.025);
+    g.gain.setValueAtTime(0.9, t + 1.45); g.gain.linearRampToValueAtTime(0, t + 1.95);
+    src.connect(g).connect(a.destination); src.start(t); src.stop(t + 2.0);
+    voice = { src, g };
+  } catch (e) { /* audio refused */ }
+}
+// fetch the samples at the first touch so the first notes sound at once
+addEventListener('pointerdown', () => { for (const k of new Set(NOTES.map(n => nearest(n.midi)))) sample(k).catch(() => {}); }, { once: true });
+
+$('snd').addEventListener('click', e => { soundOn = !soundOn; e.currentTarget.setAttribute('aria-pressed', soundOn); });
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  const i = NOTES.findIndex(n => n.id === current);
+  if (e.key === 'ArrowRight' && i < NOTES.length - 1) { e.preventDefault(); alt = 0; select(NOTES[i + 1].id, true); }
+  else if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); alt = 0; select(NOTES[i - 1].id, true); }
+  else if (e.key === ' ' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); select(current, true); }
+});
+
+select(current, false);
+init3D().catch(err => {
+  console.error(err);
+  const l = $('load'); if (!l) return;
+  const webgl = /WebGL/i.test(String(err && err.message));
+  l.innerHTML = '<div style="max-width:24em;text-align:center">' + (webgl ? '이 브라우저에서는 3D 화면을 표시할 수 없습니다.' :
+    '3D 모델을 불러오지 못했습니다.') + ' 아래 운지표와 건반은 그대로 쓸 수 있습니다.</div>';
+});
+</script>
+</body>
+</html>

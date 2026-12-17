@@ -1,0 +1,52 @@
+{
+"69": {
+"file": "69.mp3",
+"cents": -1.6,
+"src": "LDFlute_expvib_A3_v1_1.wav"
+},
+"81": {
+"file": "81.mp3",
+"cents": -0.4,
+"src": "LDFlute_expvib_A4_v1_1.wav"
+},
+"93": {
+"file": "93.mp3",
+"cents": 2.4,
+"src": "LDFlute_expvib_A5_v1_1.wav"
+},
+"60": {
+"file": "60.mp3",
+"cents": -16.4,
+"src": "LDFlute_expvib_C3_v1_1.wav"
+},
+"72": {
+"file": "72.mp3",
+"cents": -1.1,
+"src": "LDFlute_expvib_C4_v1_1.wav"
+},
+"84": {
+"file": "84.mp3",
+"cents": -0.1,
+"src": "LDFlute_expvib_C5_v1_1.wav"
+},
+"96": {
+"file": "96.mp3",
+"cents": -2.1,
+"src": "LDFlute_expvib_C6_v1_1.wav"
+},
+"64": {
+"file": "64.mp3",
+"cents": -0.4,
+"src": "LDFlute_expvib_E3_v1_1.wav"
+},
+"76": {
+"file": "76.mp3",
+"cents": -0.4,
+"src": "LDFlute_expvib_E4_v1_1.wav"
+},
+"88": {
+"file": "88.mp3",
+"cents": -0.5,
+"src": "LDFlute_expvib_E5_v1_1.wav"
+}
+}

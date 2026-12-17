@@ -1,0 +1,57 @@
+{
+ "57": {
+  "file": "57.mp3",
+  "cents": -0.6,
+  "src": "LLVln_ArcoVib_A3_f.wav"
+ },
+ "69": {
+  "file": "69.mp3",
+  "cents": 6.9,
+  "src": "LLVln_ArcoVib_A4_f.wav"
+ },
+ "81": {
+  "file": "81.mp3",
+  "cents": -6.4,
+  "src": "LLVln_ArcoVib_A5_f.wav"
+ },
+ "60": {
+  "file": "60.mp3",
+  "cents": 4.4,
+  "src": "LLVln_ArcoVib_C4_f.wav"
+ },
+ "72": {
+  "file": "72.mp3",
+  "cents": 3.6,
+  "src": "LLVln_ArcoVib_C5_f.wav"
+ },
+ "84": {
+  "file": "84.mp3",
+  "cents": -4.3,
+  "src": "LLVln_ArcoVib_C6_f.wav"
+ },
+ "64": {
+  "file": "64.mp3",
+  "cents": 2.2,
+  "src": "LLVln_ArcoVib_E4_f.wav"
+ },
+ "76": {
+  "file": "76.mp3",
+  "cents": 6.3,
+  "src": "LLVln_ArcoVib_E5_f.wav"
+ },
+ "55": {
+  "file": "55.mp3",
+  "cents": -0.9,
+  "src": "LLVln_ArcoVib_G3_f.wav"
+ },
+ "67": {
+  "file": "67.mp3",
+  "cents": 0.2,
+  "src": "LLVln_ArcoVib_G4_f.wav"
+ },
+ "79": {
+  "file": "79.mp3",
+  "cents": 2.1,
+  "src": "LLVln_ArcoVib_G5_f.wav"
+ }
+}
