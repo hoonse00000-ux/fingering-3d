@@ -23,6 +23,10 @@ python3 -m http.server 8000 -d site
 
 그런 다음 브라우저에서 `http://localhost:8000` 을 엽니다.
 
+## 인터넷 주소로 열기 (GitHub Pages)
+
+`site/`가 바뀌어 main에 올라가면 `.github/workflows/pages.yml`이 자동으로 GitHub Pages에 올립니다. 처음 한 번만 저장소 **Settings → Pages → Source**를 **GitHub Actions**로 바꿔 두면 됩니다. 주소는 `https://<계정>.github.io/fingering-3d/` 입니다.
+
 ## 다시 빌드
 
 Blender 5.x를 파이썬 모듈(`bpy`)로 설치한 환경에서:
